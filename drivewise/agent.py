@@ -160,10 +160,23 @@ def draft_strategy(state: StrategyState) -> dict:
     return {"strategy": strategy.model_dump()}
 
 
+def queue_driver_review(state: StrategyState) -> dict:
+    """Check the proposed shift before presenting it for driver approval."""
+    strategy = EarningsStrategy.model_validate(state["strategy"])
+    for change in strategy.suggested_changes:
+        start, end = (int(part[:2]) for part in change.time_window.split("–"))
+        if not 0 <= start < end <= 24 or end - start > 3:
+            raise ValueError("Suggested shifts must be no longer than three hours")
+        if not change.safety_note or not strategy.safety_notes:
+            raise ValueError("A strategy needs safety guidance before review")
+    strategy.review_status = "pending_driver_review"
+    return {"strategy": strategy.model_dump()}
+
+
 class LocalWorkflow:
     """Execute the graph's deterministic nodes without LangGraph."""
     nodes = (load_driver, analyze_pattern, fetch_market, compare_market,
-             identify_opportunity, draft_strategy)
+             identify_opportunity, draft_strategy, queue_driver_review)
 
     def invoke(self, state: StrategyState) -> StrategyState:
         result = dict(state)
@@ -176,7 +189,8 @@ if StateGraph is not None:
     _graph = StateGraph(StrategyState)
     for name, node in (("load_driver", load_driver), ("analyze_pattern", analyze_pattern),
                        ("fetch_market", fetch_market), ("compare_market", compare_market),
-                       ("identify_opportunity", identify_opportunity), ("draft_strategy", draft_strategy)):
+                       ("identify_opportunity", identify_opportunity), ("draft_strategy", draft_strategy),
+                       ("queue_driver_review", queue_driver_review)):
         _graph.add_node(name, node)
     _graph.add_edge(START, "load_driver")
     _graph.add_edge("load_driver", "analyze_pattern")
@@ -184,7 +198,8 @@ if StateGraph is not None:
     _graph.add_edge("fetch_market", "compare_market")
     _graph.add_edge("compare_market", "identify_opportunity")
     _graph.add_edge("identify_opportunity", "draft_strategy")
-    _graph.add_edge("draft_strategy", END)
+    _graph.add_edge("draft_strategy", "queue_driver_review")
+    _graph.add_edge("queue_driver_review", END)
     strategy_graph = _graph.compile()
 else:
     strategy_graph = LocalWorkflow()

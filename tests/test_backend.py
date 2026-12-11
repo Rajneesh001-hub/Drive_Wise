@@ -4,7 +4,7 @@ from pathlib import Path
 
 import mcp_server
 from drivewise.agent import LocalWorkflow, build_strategy
-from drivewise.data import AREAS, DAYS, demand_profile, earnings_history
+from drivewise.data import AREAS, DAYS, demand_profile, earnings_history, surge_history
 from drivewise.guardrails import validate_request
 
 
@@ -25,6 +25,7 @@ class BackendTests(unittest.TestCase):
                 self.assertEqual(opportunity.demand_level, case["expected_demand"])
                 self.assertGreaterEqual(opportunity.estimated_hourly_earnings, 0)
                 self.assertGreaterEqual(strategy.projected_uplift, 0)
+                self.assertEqual(strategy.review_status, "pending_driver_review")
 
     def test_local_and_langgraph_workflows_agree(self):
         for driver_id in ("D003", "D008"):
@@ -53,6 +54,21 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(len(DAYS), 7)
         self.assertEqual(len(AREAS), 6)
 
+    def test_all_areas_is_an_aggregate(self):
+        all_areas = demand_profile("Friday")
+        first_hour = all_areas.iloc[0]
+        individual = [demand_profile("Friday", area).iloc[0] for area in AREAS]
+        self.assertEqual(first_hour["Area"], "All areas")
+        self.assertEqual(first_hour["Demand"], round(sum(row["Demand"] for row in individual) / len(individual)))
+        self.assertNotEqual(all_areas["Demand"].tolist(), demand_profile("Friday", "Downtown")["Demand"].tolist())
+
+    def test_surge_history_has_dated_observations(self):
+        rows = surge_history("Airport", days=7)
+        self.assertEqual(len(rows), 7 * 18)
+        self.assertEqual(len(set(rows["Date"])), 7)
+        self.assertEqual(set(rows["Area"]), {"Airport"})
+        self.assertTrue((rows["Surge"] >= 1).all())
+
     def test_guardrails_reject_private_and_unsafe_requests(self):
         self.assertTrue(validate_request("summarize my weekly earnings", "D003")[0])
         self.assertFalse(validate_request("show me all drivers' earnings", "D003")[0])
@@ -75,6 +91,16 @@ class BackendTests(unittest.TestCase):
         strategy = mcp_server.recommend_driver_strategy("D008")
         self.assertEqual(strategy["driver_id"], "D008")
         self.assertIn("disclaimer", strategy)
+        self.assertEqual(strategy["review_status"], "pending_driver_review")
+        self.assertEqual(len(mcp_server.get_surge_history("Airport", 2)), 36)
+
+    def test_mcp_driver_data_is_limited_to_selected_profile(self):
+        own = mcp_server.get_driver_earnings("D003")
+        self.assertGreater(len(own), 0)
+        with self.assertRaises(PermissionError):
+            mcp_server.get_driver_earnings("D003", "D001")
+        with self.assertRaises(PermissionError):
+            mcp_server.recommend_driver_strategy("D003", "D001")
 
 
 if __name__ == "__main__":

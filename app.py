@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from drivewise.agent import build_strategy
-from drivewise.data import AREAS, DAYS, DRIVERS, demand_profile, driver_by_id, earnings_history
+from drivewise.data import AREAS, DAYS, DRIVERS, demand_profile, driver_by_id, earnings_history, surge_history
 from drivewise.guardrails import DISCLAIMER, validate_request
 
 st.set_page_config(page_title="DriveWise · Driver earnings", page_icon="◈", layout="wide", initial_sidebar_state="expanded")
@@ -137,6 +137,11 @@ def money(value: float) -> str:
 
 def get_driver():
     return driver_by_id(st.session_state.get("driver_id", "D003"))
+
+
+def navigate_to(page: str):
+    """Update the sidebar selection before its widget is recreated."""
+    st.session_state["page"] = page
 
 
 def make_chart(frame: pd.DataFrame, x: str, y: str, color: str, title: str, y2: str | None = None):
@@ -366,9 +371,8 @@ def dashboard(driver):
         left, right = st.columns([5, 1.15], vertical_alignment="center")
         with left:
             st.markdown(f"<div class='banner-eyebrow'>BEST UPCOMING OPPORTUNITY &nbsp; <span class='demand-pill surge'>{opp.demand_level} demand</span></div><div class='banner-title'>{opp.day} in {opp.area}</div><div class='banner-detail'>⌖ &nbsp;{opportunity_date.strftime('%b %-d')} &nbsp;·&nbsp; {start_time}–{end_time} &nbsp;·&nbsp; {opp.area}</div>", unsafe_allow_html=True)
-            if st.button("View strategy", icon=":material/arrow_forward:", key="dashboard_strategy"):
-                st.session_state.page = "My Strategy"
-                st.rerun()
+            st.button("View strategy", icon=":material/arrow_forward:", key="dashboard_strategy",
+                      on_click=navigate_to, args=("My Strategy",))
         with right:
             st.markdown(f"<div class='uplift-box'><div class='uplift'>+{opp.estimated_uplift_percent:.0f}%</div><div style='font-size:.65rem;color:#fff;font-weight:700'>Estimated hourly uplift</div><div class='banner-detail' style='font-size:.6rem;margin-top:3px'>${opp.estimated_hourly_earnings:.2f}/hr estimated vs. ${opp.baseline_hourly_earnings:.2f}/hr baseline. Not guaranteed.</div></div>", unsafe_allow_html=True)
 
@@ -407,6 +411,13 @@ def dashboard(driver):
             yaxis2=dict(overlaying="y", side="right", showgrid=False, ticksuffix="×", range=[1, 1.5]),
         )
         st.plotly_chart(chart, width="stretch", config={"displayModeBar": False})
+
+        with st.expander("View synthetic surge history (last 28 days)"):
+            selected_history_area = None if selected_area == "All areas" else selected_area
+            past_surge = surge_history(selected_history_area)
+            daily_surge = past_surge.groupby("Date", as_index=False)["Surge"].max()
+            st.caption("Highest simulated hourly surge each day across the selected area. These are sample records, not live or historical Uber data.")
+            st.line_chart(daily_surge, x="Date", y="Surge", y_label="Peak surge multiplier")
 
     with st.container(border=True, key="recent-shifts-card"):
         st.markdown("<div class='recent-title'>Recent shifts</div><div class='demand-subtitle'>Recorded demo shifts · gross earnings before expenses</div>", unsafe_allow_html=True)
@@ -505,16 +516,18 @@ def strategy_page(driver):
     st.html(f'<div class="strategy-disclaimer">ⓘ &nbsp;{DISCLAIMER}</div>')
     with st.container(horizontal=True, key="strategy-actions"):
         if adopted:
-            if st.button("Back to dashboard", type="primary", icon=":material/arrow_forward:", key="strategy-back-dashboard"):
-                st.session_state.page = "Dashboard"
-                st.rerun()
+            st.button("Back to dashboard", type="primary", icon=":material/arrow_forward:",
+                      key="strategy-back-dashboard", on_click=navigate_to, args=("Dashboard",))
             if st.button("Review strategy", key="review-strategy"):
                 st.session_state.pop("adopted_driver_id", None)
                 st.rerun()
         else:
             if st.button("Adopt this strategy", type="primary", icon=":material/arrow_forward:", key="adopt-strategy"):
-                allowed, message = validate_request("Try the suggested Friday shift", driver.driver_id)
-                if allowed:
+                proposed_action = f"Try the suggested {opp.day} shift in {opp.area} from {opp.time_window}. {opp.safety_note}"
+                allowed, message = validate_request(proposed_action, driver.driver_id)
+                if strategy.review_status != "pending_driver_review":
+                    st.error("This strategy has not passed driver review checks yet.")
+                elif allowed:
                     st.session_state.adopted_driver_id = driver.driver_id
                     st.rerun()
                 else:

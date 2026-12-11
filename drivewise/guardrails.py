@@ -6,6 +6,16 @@ from .data import DRIVERS
 DISCLAIMER = "Earnings projections are estimates, not guarantees."
 
 
+def require_selected_driver(selected_driver_id: str, requested_driver_id: str | None = None) -> str:
+    """Limit a demo data request to the selected driver profile."""
+    if selected_driver_id not in {driver.driver_id for driver in DRIVERS}:
+        raise ValueError("Unknown demo driver. Select one of the available profiles.")
+    target = requested_driver_id or selected_driver_id
+    if target != selected_driver_id:
+        raise PermissionError("I can only show the selected driver's own information.")
+    return target
+
+
 def validate_request(text: str, driver_id: str) -> tuple[bool, str]:
     """Reject invalid profiles, cross-driver data access, and unsafe tactics."""
     if driver_id not in {driver.driver_id for driver in DRIVERS}:

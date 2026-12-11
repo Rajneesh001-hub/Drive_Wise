@@ -1,4 +1,5 @@
 from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
 
 
 class Driver(BaseModel):
@@ -33,6 +34,7 @@ class EarningsStrategy(BaseModel):
     projected_uplift: float = Field(ge=0)
     safety_notes: list[str]
     disclaimer: str = "Earnings projections are estimates, not guarantees."
+    review_status: Literal["draft", "pending_driver_review"] = "draft"
 
 
 class DemandPoint(BaseModel):

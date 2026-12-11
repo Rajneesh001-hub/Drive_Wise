@@ -15,7 +15,7 @@ Choose one of the ten synthetic demo drivers on the sign-in screen. The app incl
 
 ## Run the MCP server
 
-The server uses stdio transport and exposes tools for a driver's synthetic earnings history, hourly market demand/surge by day and area, a whole-area demand heatmap, surge summaries, strategy recommendations, and request guardrail checks. The server supports both MCP SDK v1 and v2 imports.
+The server uses stdio transport and exposes tools for a selected driver's synthetic earnings history, hourly market demand/surge by day and area, an all-area demand heatmap, dated synthetic surge history, surge summaries, strategy recommendations, and request guardrail checks. Driver-specific MCP tools accept `selected_driver_id` and reject a different `requested_driver_id`. The server supports both MCP SDK v1 and v2 imports.
 
 ```bash
 python mcp_server.py
@@ -23,7 +23,7 @@ python mcp_server.py
 
 ## Agent flow
 
-The LangGraph workflow runs these steps in order: load the selected driver's history, summarize the current pattern, fetch day/area demand profiles, compare personal earnings by day, area, and start hour, identify an opportunity, and draft a typed strategy. LangChain tools provide the history, demand, and surge lookups. The Streamlit UI calls this local workflow directly, so the demo works without API credentials. If LangGraph is not installed, the same deterministic node sequence runs through a local fallback. All ten synthetic profiles are available at sign-in; the dashboard lets the driver inspect hourly demand and surge by day and area.
+The LangGraph workflow runs these steps in order: load the selected driver's history, summarize the current pattern, fetch day/area demand profiles, compare personal earnings by day, area, and start hour, identify an opportunity, draft a typed strategy, and queue it for driver review. LangChain tools provide the history, demand, and surge lookups. The Streamlit UI calls this local workflow directly, so the demo works without API credentials. If LangGraph is not installed, the same deterministic node sequence runs through a local fallback. All ten synthetic profiles are available at sign-in; the dashboard lets the driver inspect hourly demand, surge, and dated simulated surge history by area. The "All areas" demand view averages all six areas.
 
 `eval_set.json` contains ten synthetic driver cases with expected recommendations. Run the backend checks with:
 
@@ -44,6 +44,7 @@ The Pydantic models live in `drivewise/models.py`. Synthetic data generation liv
 ## Guardrails and limitations
 
 - Requests that seek another driver's data are rejected.
+- Demo profile selection is not account authentication; production driver privacy requires a real identity provider and server-side authorization. The MCP `selected_driver_id` check demonstrates request scoping for this synthetic prototype only.
 - Unsafe driving or fatigue-inducing tactics are rejected.
 - Drivers review and choose whether to adopt a suggestion.
 - Demand, surge, and uplift values are illustrative synthetic data, not real market measurements or guaranteed earnings.

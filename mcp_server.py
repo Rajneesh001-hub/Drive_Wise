@@ -9,9 +9,9 @@ except ModuleNotFoundError:
         MCPServer = None
 
 from drivewise.agent import analyze_surge_pattern, build_strategy
-from drivewise.data import AREAS, DAYS, DRIVERS, demand_profile, earnings_history
+from drivewise.data import AREAS, DAYS, demand_profile, earnings_history, surge_history
 from drivewise.models import EarningsStrategy
-from drivewise.guardrails import validate_request
+from drivewise.guardrails import require_selected_driver, validate_request
 
 if MCPServer is not None:
     mcp = MCPServer("DriveWise driver and market data")
@@ -25,10 +25,9 @@ else:
 
 
 @mcp.tool()
-def get_driver_earnings(driver_id: str) -> list[dict]:
+def get_driver_earnings(selected_driver_id: str, requested_driver_id: str | None = None) -> list[dict]:
     """Get synthetic earnings shifts for the selected demo driver only."""
-    if driver_id not in {d.driver_id for d in DRIVERS}:
-        raise ValueError("Unknown demo driver")
+    driver_id = require_selected_driver(selected_driver_id, requested_driver_id)
     rows = earnings_history(driver_id).to_dict("records")
     return [{**row, "Date": row["Date"].isoformat()} for row in rows]
 
@@ -62,8 +61,16 @@ def get_surge_pattern(day: str = "Friday", area: str = "Downtown") -> dict:
 
 
 @mcp.tool()
-def recommend_driver_strategy(driver_id: str) -> dict:
+def get_surge_history(area: str | None = None, days: int = 28) -> list[dict]:
+    """Get dated synthetic hourly surge history for one or all areas."""
+    rows = surge_history(area, days).to_dict("records")
+    return [{**row, "Date": row["Date"].isoformat()} for row in rows]
+
+
+@mcp.tool()
+def recommend_driver_strategy(selected_driver_id: str, requested_driver_id: str | None = None) -> dict:
     """Build a typed, history-aware strategy for one selected demo driver."""
+    driver_id = require_selected_driver(selected_driver_id, requested_driver_id)
     strategy: EarningsStrategy = build_strategy(driver_id)
     return strategy.model_dump()
 

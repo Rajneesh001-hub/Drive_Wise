@@ -75,15 +75,42 @@ def demand_profile(day: str = "Friday", area: str | None = None) -> pd.DataFrame
         raise ValueError(f"day must be one of: {', '.join(DAYS)}")
     if area is not None and area not in AREAS:
         raise ValueError(f"area must be one of: {', '.join(AREAS)}")
+    if area is None:
+        profiles = pd.concat([demand_profile(day, candidate) for candidate in AREAS], ignore_index=True)
+        combined = profiles.groupby(["Day", "Hour"], sort=False)[["Demand", "Surge"]].mean().reset_index()
+        combined["Demand"] = combined["Demand"].round().astype(int)
+        combined["Surge"] = combined["Surge"].round(2)
+        combined.insert(1, "Area", "All areas")
+        return combined[["Day", "Area", "Hour", "Demand", "Surge"]]
     rows = []
     for hour in range(6, 24):
         peak = 0.86 if day in ("Friday", "Saturday") else (0.69 if day == "Sunday" else 0.58)
-        area_index = AREAS.index(area) if area else 0
+        area_index = AREAS.index(area)
         commute_peak = 0.60 if 7 <= hour <= 9 or 16 <= hour <= 19 else 0.27
         local_variation = ((hour * 7 + area_index * 3 + DAYS.index(day) * 5) % 11) / 10
         area_bonus = [0.05, 0.03, 0.00, 0.01, 0.025, -0.01][area_index]
         demand = max(0.18, min(0.98, 0.25 + peak * commute_peak + 0.16 * local_variation + area_bonus))
         surge = 1 + max(0, demand - 0.55) * 0.9
-        rows.append({"Day": day, "Area": area or "All areas", "Hour": f"{hour:02}:00",
+        rows.append({"Day": day, "Area": area, "Hour": f"{hour:02}:00",
                      "Demand": round(demand * 100), "Surge": round(surge, 2)})
+    return pd.DataFrame(rows)
+
+
+def surge_history(area: str | None = None, days: int = 28) -> pd.DataFrame:
+    """Dated synthetic surge observations through yesterday, by hour and area."""
+    if area is not None and area not in AREAS:
+        raise ValueError(f"area must be one of: {', '.join(AREAS)}")
+    if not 1 <= days <= 90:
+        raise ValueError("days must be between 1 and 90")
+    rows = []
+    for days_ago in range(days, 0, -1):
+        observed = date.today() - timedelta(days=days_ago)
+        for candidate in ([area] if area else AREAS):
+            for point in demand_profile(observed.strftime("%A"), candidate).to_dict("records"):
+                hour = int(point["Hour"][:2])
+                # Small deterministic date variation makes this a dated history,
+                # while keeping every value explicitly synthetic.
+                variation = ((observed.toordinal() + hour * 3 + AREAS.index(candidate) * 5) % 9 - 4) * 0.01
+                rows.append({"Date": observed, "Day": point["Day"], "Area": candidate,
+                             "Hour": point["Hour"], "Surge": round(max(1.0, point["Surge"] + variation), 2)})
     return pd.DataFrame(rows)
