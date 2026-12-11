@@ -1,0 +1,12 @@
+[
+  {"driver_id":"D001","expected_day":"Friday","expected_area":"Northside","expected_time_window":"16:00–19:00","expected_demand":"High"},
+  {"driver_id":"D002","expected_day":"Friday","expected_area":"Downtown","expected_time_window":"19:00–22:00","expected_demand":"High"},
+  {"driver_id":"D003","expected_day":"Friday","expected_area":"Downtown","expected_time_window":"08:00–11:00","expected_demand":"High"},
+  {"driver_id":"D004","expected_day":"Saturday","expected_area":"Riverfront","expected_time_window":"16:00–19:00","expected_demand":"High"},
+  {"driver_id":"D005","expected_day":"Friday","expected_area":"Northside","expected_time_window":"09:00–12:00","expected_demand":"High"},
+  {"driver_id":"D006","expected_day":"Friday","expected_area":"Midtown","expected_time_window":"17:00–20:00","expected_demand":"High"},
+  {"driver_id":"D007","expected_day":"Friday","expected_area":"Northside","expected_time_window":"09:00–12:00","expected_demand":"High"},
+  {"driver_id":"D008","expected_day":"Saturday","expected_area":"Riverfront","expected_time_window":"17:00–20:00","expected_demand":"High"},
+  {"driver_id":"D009","expected_day":"Saturday","expected_area":"University District","expected_time_window":"17:00–20:00","expected_demand":"High"},
+  {"driver_id":"D010","expected_day":"Saturday","expected_area":"Midtown","expected_time_window":"07:00–10:00","expected_demand":"High"}
+]
