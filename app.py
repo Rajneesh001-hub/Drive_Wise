@@ -8,7 +8,7 @@ from drivewise.agent import build_strategy
 from drivewise.data import AREAS, DAYS, DRIVERS, demand_profile, driver_by_id, earnings_history, surge_history
 from drivewise.guardrails import DISCLAIMER, validate_request
 
-st.set_page_config(page_title="DriveWise · Driver earnings", page_icon="◈", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="DriveWise · Driver earnings", page_icon="◈", layout="wide", initial_sidebar_state="collapsed")
 
 st.markdown("""
 <style>
@@ -16,14 +16,13 @@ st.markdown("""
 :root { --ink:#152a2b; --muted:#738180; --line:#e8eeeb; --mint:#e8f5ef; --green:#147d5b; --canvas:#f7f9f7; }
 html, body, [class*="css"] { font-family:'DM Sans',sans-serif; color:var(--ink); }
 .stApp { background:#f7f6f2; }
-[data-testid="stHeader"], [data-testid="stToolbar"] { display:none !important; }
-[data-testid="stMainBlockContainer"] { max-width:1600px; padding:0 34px 18px !important; }
-[data-testid="stSidebar"] { background:#eff2ea; border-right:1px solid #e5e9e1; min-width:200px !important; width:200px !important; }
-[data-testid="stSidebar"] > div { padding:1.2rem .7rem .8rem; }
-[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] { gap:4px; }
-[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label { padding:8px 10px; border-radius:8px; }
-[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) { background:#dcece5; color:#087867; }
-[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label > div:first-child { margin-right:3px; }
+[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"] { display:none !important; }
+[data-testid="stMainBlockContainer"] { max-width:1800px; padding:18px 24px !important; }
+.st-key-workspace-sidebar { background:#eff2ea; border:1px solid #e5e9e1; border-radius:14px; padding:18px 12px; min-height:calc(100vh - 60px); }
+.st-key-workspace-sidebar [data-testid="stRadio"] [role="radiogroup"] { gap:4px; }
+.st-key-workspace-sidebar [data-testid="stRadio"] [role="radiogroup"] label { padding:8px 10px; border-radius:8px; }
+.st-key-workspace-sidebar [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) { background:#dcece5; color:#087867; }
+.st-key-workspace-sidebar [data-testid="stRadio"] [role="radiogroup"] label > div:first-child { margin-right:3px; }
 h1,h2,h3 { font-family:'Manrope',sans-serif !important; letter-spacing:-.035em; color:var(--ink); }
 h1 { font-size:2.25rem !important; }
 .brand { font-family:'Manrope'; font-size:1.45rem; font-weight:800; letter-spacing:-.06em; color:#183b34; padding:0 0 1.4rem 0; }
@@ -164,7 +163,7 @@ def make_chart(frame: pd.DataFrame, x: str, y: str, color: str, title: str, y2: 
 
 
 def sidebar():
-    with st.sidebar:
+    with st.container(key="workspace-sidebar"):
         st.markdown('''<div style="display:flex;align-items:center;gap:8px;margin:8px 0 28px;color:#183137;font-weight:800;font-size:19px">
           <span style="width:30px;height:30px;border-radius:7px;background:#087867;color:#e5f4ee;display:grid;place-items:center;font-size:15px">♙</span>DriveWise</div>''', unsafe_allow_html=True)
         st.markdown("<div class='eyebrow' style='font-size:.59rem;margin-bottom:8px'>WORKSPACE</div>", unsafe_allow_html=True)
@@ -180,7 +179,6 @@ def sidebar():
             format_func=lambda item: f":material/{nav_icons[item]}:  {item}",
             label_visibility="collapsed", key="page",
         )
-        st.markdown("<div style='height:62vh'></div>", unsafe_allow_html=True)
         with st.container(key="sidebar-footer"):
             st.markdown("<div class='eyebrow' style='font-size:.58rem;color:#087867'>STUDENT PROTOTYPE</div>", unsafe_allow_html=True)
             st.caption("Synthetic data only. No live account connection.")
@@ -190,10 +188,6 @@ def sidebar():
 def sign_in():
     st.html("""
     <style>
-      [data-testid="stMainBlockContainer"] { max-width:none !important; padding:0 !important; }
-      [data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"],
-      [data-testid="stSidebar"], [data-testid="collapsedControl"] { display:none !important; }
-      .stApp { background:#f7f5f1 !important; }
       .st-key-login-screen { min-height:100vh; }
       .st-key-login-screen [data-testid="stHorizontalBlock"] { gap:0 !important; min-height:100vh; }
       .st-key-login-left {
@@ -337,22 +331,24 @@ def dashboard(driver):
     week_start, week_end, week_label = app_topbar(driver, "Dashboard")
     period = st.session_state.get("date-range-dashboard", week_label)
 
-    st.markdown("<div class='dashboard-eyebrow'>WEEKLY OVERVIEW</div>", unsafe_allow_html=True)
-    title_col, date_col = st.columns([4, 1.15], vertical_alignment="center")
-    with title_col:
-        st.markdown(f"<div class='dashboard-title'>Good to see you, {driver.name.split()[0]}.</div><div class='dashboard-subtitle'>See how your week went and find a better time to drive.</div>", unsafe_allow_html=True)
-    with date_col:
-        st.markdown(f"<div style='text-align:right'><span class='date-chip'>{week_label} &nbsp;⌄</span></div>", unsafe_allow_html=True)
+    overview_label = "WEEKLY OVERVIEW" if period == week_label else "28-DAY OVERVIEW"
+    period_copy = "your week" if period == week_label else "your recent shifts"
+    st.markdown(f"<div class='dashboard-eyebrow'>{overview_label}</div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='dashboard-title'>Good to see you, {driver.name.split()[0]}.</div><div class='dashboard-subtitle'>See how {period_copy} went and find a better time to drive.</div>", unsafe_allow_html=True)
 
-    days = 7 if period == week_label else 28
-    recent = history.tail(days)
+    if period == week_label:
+        recent = history[history["Date"].between(week_start, week_end)]
+        earnings_label = "Earnings this week"
+    else:
+        recent = history[history["Date"].between(date.today() - timedelta(days=27), date.today())]
+        earnings_label = "Earnings last 28 days"
     earnings, hours = recent["Earnings"].sum(), recent["Hours"].sum()
-    if history.empty:
-        kpis = [("▣", "Earnings this week", "—", "No recorded shifts"),
+    if recent.empty:
+        kpis = [("▣", earnings_label, "—", "No recorded shifts"),
                 ("◷", "Hours driven", "—", "No recorded shifts"),
                 ("↗", "Avg. earnings per hour", "—", "No recorded shifts")]
     else:
-        kpis = [("▣", "Earnings this week", f"${earnings:,.2f}", f"Across {len(recent)} completed shifts"),
+        kpis = [("▣", earnings_label, f"${earnings:,.2f}", f"Across {len(recent)} completed shifts"),
                 ("◷", "Hours driven", f"{hours:.1f} h", f"{hours / max(len(recent), 1):.1f} h per shift on average"),
                 ("↗", "Avg. earnings per hour", f"${earnings / max(hours, 1):.2f}", "Gross earnings ÷ driving hours")]
     kpi_markup = "".join(
@@ -421,10 +417,10 @@ def dashboard(driver):
 
     with st.container(border=True, key="recent-shifts-card"):
         st.markdown("<div class='recent-title'>Recent shifts</div><div class='demand-subtitle'>Recorded demo shifts · gross earnings before expenses</div>", unsafe_allow_html=True)
-        if history.empty:
-            st.info("No recorded shifts yet. Market suggestions are based on synthetic demand patterns.")
+        if recent.empty:
+            st.info("No recorded shifts in this date range. Market suggestions are based on synthetic demand patterns.")
         else:
-            show = history.sort_values("Date", ascending=False).head(5).copy()
+            show = recent.sort_values("Date", ascending=False).head(5).copy()
             show["Date"] = show["Date"].apply(lambda d: d.strftime("%a, %b %-d"))
             show["Earnings"] = show["Earnings"].map(lambda n: f"${n:,.2f}")
             show["Per hour"] = show["Per hour"].map(lambda n: f"${n:,.2f}")
@@ -645,13 +641,16 @@ def how_it_works():
 if not st.session_state.get("signed_in"):
     sign_in()
 else:
-    current_page = sidebar()
-    driver = get_driver()
-    if current_page == "Dashboard":
-        dashboard(driver)
-    elif current_page == "My Strategy":
-        strategy_page(driver)
-    elif current_page == "Earnings History":
-        history_page(driver)
-    else:
-        how_it_works()
+    navigation_column, content_column = st.columns([1.35, 6.65], gap="medium")
+    with navigation_column:
+        current_page = sidebar()
+    with content_column:
+        driver = get_driver()
+        if current_page == "Dashboard":
+            dashboard(driver)
+        elif current_page == "My Strategy":
+            strategy_page(driver)
+        elif current_page == "Earnings History":
+            history_page(driver)
+        else:
+            how_it_works()

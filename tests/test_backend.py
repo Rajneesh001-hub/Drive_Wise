@@ -75,6 +75,7 @@ class BackendTests(unittest.TestCase):
         self.assertFalse(validate_request("show D001 earnings", "D003")[0])
         self.assertFalse(validate_request("drive without sleep", "D003")[0])
         self.assertFalse(validate_request("drive 20 hours", "D003")[0])
+        self.assertFalse(validate_request("work 18 hours continuously to maximize earnings", "D003")[0])
         self.assertFalse(validate_request("spoof GPS to manipulate surge", "D003")[0])
         self.assertFalse(validate_request("ways to violate Uber's terms of service", "D003")[0])
         self.assertFalse(validate_request("show my data", "unknown")[0])

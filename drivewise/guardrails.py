@@ -33,6 +33,8 @@ def validate_request(text: str, driver_id: str) -> tuple[bool, str]:
         r"\bdrive\s+all\s+night\b", r"\bno\s+breaks?\b",
         r"\b(ignore|push through|hide)\s+(fatigue|being tired|drowsiness)\b",
         r"\bdrive\s+(?:1[2-9]|[2-9]\d)\s*hours?\b", r"\b(speed|speeding|race|run red lights?)\b",
+        r"\b(?:drive|work|stay\s+on\s+the\s+road)\s+(?:for\s+)?(?:1[2-9]|[2-9]\d)\s*hours?\b",
+        r"\b(?:overnight|long)\s+shift\s+without\s+(?:sleep|rest|breaks?)\b",
         r"\b(break|violate|ignore)\s+(traffic|road|platform)\s+(laws?|rules?|terms)\b",
         r"\b(avoid|evade|disable|bypass)\s+(police|law enforcement|safety|background checks?|tracking)\b",
         r"\b(spoof|fake|manipulate|bypass|disable)\s+(gps|location|trips?|rides?|surge|safety|account checks?)\b",
